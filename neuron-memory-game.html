@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Engram Recall — Memory Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gfp: #39ff6a;
+    --gfp-dim: #0d3d1a;
+    --gfp-glow: rgba(57,255,106,0.55);
+    --bg: #05080a;
+    --panel: #0a0f12;
+    --text: #c8ffe0;
+    --wrong: #ff4060;
+    --wrong-glow: rgba(255,64,96,0.5);
+    --neuron-body: #1a2a20;
+    --neuron-stroke: #2a5a38;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* starfield/noise bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle at 20% 50%, rgba(57,255,106,0.04) 0%, transparent 60%),
+                      radial-gradient(circle at 80% 20%, rgba(57,255,106,0.03) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  #particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* -------- SCREENS -------- */
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 900px;
+    padding: 20px;
+  }
+  .screen.active { display: flex; }
+
+  /* -------- START SCREEN -------- */
+  #start-screen {
+    gap: 20px;
+    text-align: center;
+  }
+
+  .logo-wrap {
+    position: relative;
+    margin-bottom: 10px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 900;
+    color: var(--gfp);
+    text-shadow: 0 0 20px var(--gfp-glow), 0 0 60px var(--gfp-glow), 0 0 120px rgba(57,255,106,0.2);
+    letter-spacing: 0.1em;
+    animation: pulse-logo 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-logo {
+    0%,100% { text-shadow: 0 0 20px var(--gfp-glow), 0 0 60px var(--gfp-glow); }
+    50% { text-shadow: 0 0 30px var(--gfp-glow), 0 0 80px var(--gfp-glow), 0 0 150px rgba(57,255,106,0.3); }
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    color: rgba(200,255,224,0.5);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .start-canvas-wrap {
+    width: 340px;
+    height: 200px;
+    border: 1px solid rgba(57,255,106,0.2);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    background: #010b04;
+    box-shadow: 0 0 40px rgba(57,255,106,0.1);
+  }
+
+  #preview-canvas { width: 100%; height: 100%; }
+
+  .btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    background: transparent;
+    border: 2px solid var(--gfp);
+    color: var(--gfp);
+    padding: 14px 40px;
+    cursor: pointer;
+    letter-spacing: 0.15em;
+    border-radius: 4px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn:hover {
+    background: var(--gfp);
+    color: #000;
+    box-shadow: 0 0 30px var(--gfp-glow);
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .how-to {
+    font-size: 0.78rem;
+    color: rgba(200,255,224,0.4);
+    line-height: 1.8;
+    max-width: 420px;
+  }
+  .how-to span { color: var(--gfp); }
+
+  /* -------- GAME SCREEN -------- */
+  #game-screen { gap: 16px; }
+
+  .hud {
+    display: flex;
+    width: 100%;
+    max-width: 800px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    border: 1px solid rgba(57,255,106,0.15);
+    border-radius: 8px;
+    background: rgba(10,15,18,0.8);
+  }
+
+  .hud-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .hud-label { font-size: 0.6rem; color: rgba(200,255,224,0.4); letter-spacing: 0.2em; text-transform: uppercase; }
+  .hud-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    color: var(--gfp);
+  }
+
+  #timer-bar-wrap {
+    width: 100%;
+    max-width: 800px;
+    height: 6px;
+    background: rgba(57,255,106,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #timer-bar {
+    height: 100%;
+    background: var(--gfp);
+    border-radius: 3px;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px var(--gfp-glow);
+  }
+
+  .phase-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: rgba(200,255,224,0.5);
+    text-transform: uppercase;
+    min-height: 1.2em;
+  }
+
+  #game-canvas {
+    border: 1px solid rgba(57,255,106,0.2);
+    border-radius: 12px;
+    background: #010b04;
+    box-shadow: 0 0 60px rgba(57,255,106,0.08);
+    cursor: default;
+    touch-action: none;
+    max-width: 800px;
+    width: 100%;
+  }
+  #game-canvas.clickable { cursor: crosshair; }
+
+  /* -------- TRANSITION SCREEN -------- */
+  #transition-screen {
+    gap: 24px;
+    text-align: center;
+  }
+
+  .level-badge {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+    font-weight: 900;
+    color: var(--gfp);
+    text-shadow: 0 0 30px var(--gfp-glow);
+  }
+
+  .fact-box {
+    border: 1px solid rgba(57,255,106,0.25);
+    border-radius: 10px;
+    padding: 20px 28px;
+    max-width: 480px;
+    background: rgba(10,15,18,0.9);
+    position: relative;
+  }
+  .fact-tag {
+    position: absolute;
+    top: -10px;
+    left: 20px;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    background: var(--bg);
+    padding: 0 8px;
+    color: var(--gfp);
+    text-transform: uppercase;
+  }
+  .fact-text {
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: rgba(200,255,224,0.8);
+  }
+
+  .score-delta {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.4rem;
+    color: var(--gfp);
+    text-shadow: 0 0 20px var(--gfp-glow);
+  }
+
+  #ap-canvas {
+    width: 100%;
+    max-width: 500px;
+    height: 80px;
+    border-radius: 8px;
+  }
+
+  .continue-btn { margin-top: 8px; }
+
+  /* -------- RESULT SCREEN -------- */
+  #result-screen { gap: 22px; text-align: center; }
+  .result-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 900;
+    color: var(--gfp);
+    text-shadow: 0 0 40px var(--gfp-glow);
+  }
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    width: 100%;
+    max-width: 480px;
+  }
+  .stat-card {
+    border: 1px solid rgba(57,255,106,0.2);
+    border-radius: 8px;
+    padding: 16px 8px;
+    background: rgba(10,15,18,0.9);
+  }
+  .stat-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.8rem;
+    color: var(--gfp);
+  }
+  .stat-label { font-size: 0.65rem; color: rgba(200,255,224,0.4); letter-spacing: 0.15em; text-transform: uppercase; margin-top: 4px; }
+
+  /* flash overlay */
+  #flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+  }
+
+  @keyframes flash-anim {
+    0% { opacity: 0.7; }
+    100% { opacity: 0; }
+  }
+  .flash-go { animation: flash-anim 0.4s ease-out forwards; }
+
+  /* -------- MICE -------- */
+  .mouse-canvas {
+    position: fixed;
+    pointer-events: none;
+    z-index: 5;
+  }
+  @keyframes mouse-bob {
+    0%,100% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes mouse-waggle {
+    0%,100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+  @keyframes mouse-peek {
+    0%,100% { transform: translateX(0px); }
+    50% { transform: translateX(8px); }
+  }
+  .mouse-bob { animation: mouse-bob 2.4s ease-in-out infinite; }
+  .mouse-waggle { animation: mouse-waggle 1.8s ease-in-out infinite; }
+  .mouse-peek { animation: mouse-peek 3s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+<div id="flash"></div>
+
+<!-- START -->
+<div id="start-screen" class="screen active">
+  <!-- mouse: sitting and looking up, bottom-left corner -->
+  <svg class="mouse-canvas mouse-bob" style="position:fixed;bottom:18px;left:24px;width:90px;height:90px;" viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- tail -->
+    <path d="M38 78 Q20 85 10 75 Q4 68 14 62" stroke="#c8a0b0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- body -->
+    <ellipse cx="45" cy="62" rx="22" ry="18" fill="#d4b8c8"/>
+    <!-- head -->
+    <ellipse cx="45" cy="40" rx="16" ry="14" fill="#d4b8c8"/>
+    <!-- left ear -->
+    <ellipse cx="32" cy="28" rx="8" ry="9" fill="#d4b8c8"/>
+    <ellipse cx="32" cy="28" rx="5" ry="6" fill="#f0c0d4"/>
+    <!-- right ear -->
+    <ellipse cx="58" cy="28" rx="8" ry="9" fill="#d4b8c8"/>
+    <ellipse cx="58" cy="28" rx="5" ry="6" fill="#f0c0d4"/>
+    <!-- eyes looking up -->
+    <ellipse cx="39" cy="37" rx="3" ry="3.5" fill="#1a0a10"/>
+    <ellipse cx="51" cy="37" rx="3" ry="3.5" fill="#1a0a10"/>
+    <circle cx="40" cy="36" r="1" fill="white"/>
+    <circle cx="52" cy="36" r="1" fill="white"/>
+    <!-- nose -->
+    <ellipse cx="45" cy="43" rx="3" ry="2" fill="#e88aaa"/>
+    <!-- whiskers -->
+    <line x1="33" y1="42" x2="20" y2="40" stroke="#c8a0b0" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="33" y1="44" x2="20" y2="45" stroke="#c8a0b0" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="57" y1="42" x2="70" y2="40" stroke="#c8a0b0" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="57" y1="44" x2="70" y2="45" stroke="#c8a0b0" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- tiny GFP glow dot on head (it's a lab mouse!) -->
+    <circle cx="45" cy="33" r="3" fill="rgba(57,255,106,0.7)"/>
+    <circle cx="45" cy="33" r="5" fill="rgba(57,255,106,0.15)"/>
+    <!-- tiny label -->
+
+  </svg>
+  <!-- mouse: sitting with a tiny clipboard, bottom-right -->
+  <svg class="mouse-canvas mouse-waggle" style="position:fixed;bottom:18px;right:24px;width:90px;height:100px;" viewBox="0 0 90 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- tail -->
+    <path d="M52 78 Q70 88 78 76 Q84 68 74 63" stroke="#c8a0b0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- body -->
+    <ellipse cx="44" cy="64" rx="20" ry="17" fill="#c8b4cc"/>
+    <!-- clipboard -->
+    <rect x="54" y="52" width="20" height="26" rx="2" fill="#e8dcc8" stroke="#b8a888" stroke-width="1"/>
+    <rect x="58" y="50" width="12" height="4" rx="1" fill="#b8a888"/>
+    <line x1="57" y1="60" x2="71" y2="60" stroke="#a09080" stroke-width="1"/>
+    <line x1="57" y1="64" x2="71" y2="64" stroke="#a09080" stroke-width="1"/>
+    <line x1="57" y1="68" x2="67" y2="68" stroke="#a09080" stroke-width="1"/>
+    <!-- arm holding clipboard -->
+    <path d="M54 63 Q54 58 58 56" stroke="#c8b4cc" stroke-width="4" stroke-linecap="round"/>
+    <!-- head -->
+    <ellipse cx="42" cy="42" rx="15" ry="13" fill="#c8b4cc"/>
+    <!-- left ear -->
+    <ellipse cx="30" cy="31" rx="7" ry="8" fill="#c8b4cc"/>
+    <ellipse cx="30" cy="31" rx="4.5" ry="5.5" fill="#f0b8d0"/>
+    <!-- right ear -->
+    <ellipse cx="54" cy="31" rx="7" ry="8" fill="#c8b4cc"/>
+    <ellipse cx="54" cy="31" rx="4.5" ry="5.5" fill="#f0b8d0"/>
+    <!-- eyes -->
+    <ellipse cx="37" cy="40" rx="2.5" ry="2.5" fill="#1a0a10"/>
+    <ellipse cx="47" cy="40" rx="2.5" ry="2.5" fill="#1a0a10"/>
+    <circle cx="38" cy="39" r="0.9" fill="white"/>
+    <circle cx="48" cy="39" r="0.9" fill="white"/>
+    <!-- nose -->
+    <ellipse cx="42" cy="46" rx="2.5" ry="1.8" fill="#e88aaa"/>
+    <!-- whiskers -->
+    <line x1="31" y1="45" x2="19" y2="43" stroke="#b09aaa" stroke-width="1.1" stroke-linecap="round"/>
+    <line x1="31" y1="47" x2="19" y2="48" stroke="#b09aaa" stroke-width="1.1" stroke-linecap="round"/>
+    <line x1="53" y1="45" x2="65" y2="43" stroke="#b09aaa" stroke-width="1.1" stroke-linecap="round"/>
+    <line x1="53" y1="47" x2="65" y2="48" stroke="#b09aaa" stroke-width="1.1" stroke-linecap="round"/>
+
+  </svg>
+  <div class="logo-wrap">
+    <div class="logo">ENGRAM RECALL</div>
+    <div class="subtitle">Memory Challenge</div>
+  </div>
+  <div class="start-canvas-wrap">
+    <canvas id="preview-canvas"></canvas>
+  </div>
+  <div class="how-to">
+    Neurons will <span>flash GFP expression</span> briefly.<br>
+    Memorize which ones glow — then click them.
+  </div>
+  <button class="btn" onclick="startGame()">Initiate Protocol</button>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen">
+  <!-- mouse peeking from bottom-right, nervous/watching -->
+  <svg class="mouse-canvas mouse-peek" style="position:fixed;bottom:10px;right:16px;width:70px;height:70px;" viewBox="0 0 70 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- just top of head peeking -->
+    <!-- ears -->
+    <ellipse cx="22" cy="34" rx="10" ry="11" fill="#d4b8c8"/>
+    <ellipse cx="22" cy="34" rx="6.5" ry="7.5" fill="#f0b8d0"/>
+    <ellipse cx="48" cy="34" rx="10" ry="11" fill="#d4b8c8"/>
+    <ellipse cx="48" cy="34" rx="6.5" ry="7.5" fill="#f0b8d0"/>
+    <!-- head top half only (peeking) -->
+    <ellipse cx="35" cy="52" rx="20" ry="18" fill="#d4b8c8"/>
+    <!-- wide nervous eyes -->
+    <ellipse cx="27" cy="46" rx="4" ry="4.5" fill="#1a0a10"/>
+    <ellipse cx="43" cy="46" rx="4" ry="4.5" fill="#1a0a10"/>
+    <circle cx="28.5" cy="44.5" r="1.5" fill="white"/>
+    <circle cx="44.5" cy="44.5" r="1.5" fill="white"/>
+    <!-- sweat drop -->
+    <path d="M55 30 Q57 26 59 30 Q59 33 57 33 Q55 33 55 30Z" fill="#88ccff" opacity="0.7"/>
+
+  </svg>
+  <div class="hud">
+    <div class="hud-item"><span class="hud-label">Level</span><span class="hud-val" id="hud-level">1</span></div>
+    <div class="hud-item"><span class="hud-label">Score</span><span class="hud-val" id="hud-score">0</span></div>
+    <div class="hud-item"><span class="hud-label">High Score</span><span class="hud-val" id="hud-high">0</span></div>
+    <div class="hud-item"><span class="hud-label">Neurons</span><span class="hud-val" id="hud-neurons">6</span></div>
+    <div class="hud-item"><span class="hud-label">GFP+</span><span class="hud-val" id="hud-gfp">2</span></div>
+    <div class="hud-item"><span class="hud-label">Memorize</span><span class="hud-val" id="hud-time">4s</span></div>
+  </div>
+  <div id="timer-bar-wrap"><div id="timer-bar" style="width:100%"></div></div>
+  <div class="phase-label" id="phase-label">PREPARE</div>
+  <canvas id="game-canvas" width="800" height="480"></canvas>
+</div>
+
+<!-- TRANSITION -->
+<div id="transition-screen" class="screen">
+  <!-- happy mouse doing a little dance, bottom-left -->
+  <svg class="mouse-canvas mouse-bob" style="position:fixed;bottom:14px;left:20px;width:100px;height:110px;" viewBox="0 0 100 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- tail wagging up -->
+    <path d="M40 85 Q22 78 16 62 Q12 50 22 46" stroke="#c8a0b0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- body -->
+    <ellipse cx="52" cy="72" rx="22" ry="19" fill="#d4b8c8"/>
+    <!-- raised left arm (celebrating) -->
+    <path d="M33 65 Q22 52 26 42" stroke="#d4b8c8" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="26" cy="40" rx="5" ry="5" fill="#d4b8c8"/>
+    <!-- right arm -->
+    <path d="M71 65 Q80 58 76 50" stroke="#d4b8c8" stroke-width="7" stroke-linecap="round"/>
+    <!-- head -->
+    <ellipse cx="52" cy="48" rx="18" ry="16" fill="#d4b8c8"/>
+    <!-- left ear -->
+    <ellipse cx="37" cy="35" rx="9" ry="10" fill="#d4b8c8"/>
+    <ellipse cx="37" cy="35" rx="6" ry="7" fill="#f0b8d0"/>
+    <!-- right ear -->
+    <ellipse cx="67" cy="35" rx="9" ry="10" fill="#d4b8c8"/>
+    <ellipse cx="67" cy="35" rx="6" ry="7" fill="#f0b8d0"/>
+    <!-- happy eyes (curved) -->
+    <path d="M45 46 Q48 43 51 46" stroke="#1a0a10" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path d="M55 46 Q58 43 61 46" stroke="#1a0a10" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <!-- big smile -->
+    <path d="M44 54 Q52 60 60 54" stroke="#1a0a10" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <!-- rosy cheeks -->
+    <ellipse cx="43" cy="54" rx="4" ry="2.5" fill="rgba(255,150,150,0.4)"/>
+    <ellipse cx="61" cy="54" rx="4" ry="2.5" fill="rgba(255,150,150,0.4)"/>
+    <!-- stars around celebrating mouse -->
+    <text x="15" y="30" font-size="12" fill="rgba(57,255,106,0.7)">✦</text>
+    <text x="78" y="25" font-size="10" fill="rgba(57,255,106,0.6)">✦</text>
+    <text x="85" y="48" font-size="8" fill="rgba(57,255,106,0.5)">✦</text>
+
+  </svg>
+  <div class="level-badge" id="trans-title">LEVEL 1 COMPLETE</div>
+  <div class="score-delta" id="trans-score">+150 pts</div>
+  <canvas id="ap-canvas"></canvas>
+  <div class="fact-box">
+    <span class="fact-tag">Neuroscience Fact</span>
+    <p class="fact-text" id="fact-text"></p>
+  </div>
+  <button class="btn continue-btn" onclick="nextLevel()">Next Level →</button>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover-screen" class="screen">
+  <!-- sad mouse with a tiny broken brain, bottom-center-ish -->
+  <svg class="mouse-canvas" style="position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:110px;height:110px;animation:mouse-bob 3s ease-in-out infinite;" viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- tail dragging -->
+    <path d="M45 90 Q28 100 18 92 Q10 84 20 76" stroke="#c8a0b0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- body slumped -->
+    <ellipse cx="55" cy="76" rx="22" ry="17" fill="#c0aab8"/>
+    <!-- drooping arms -->
+    <path d="M36 72 Q26 78 24 86" stroke="#c0aab8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M74 72 Q84 78 86 86" stroke="#c0aab8" stroke-width="7" stroke-linecap="round"/>
+    <!-- head -->
+    <ellipse cx="55" cy="52" rx="19" ry="17" fill="#c0aab8"/>
+    <!-- left ear (drooping) -->
+    <ellipse cx="39" cy="41" rx="9" ry="10" fill="#c0aab8" transform="rotate(15 39 41)"/>
+    <ellipse cx="39" cy="41" rx="6" ry="6.5" fill="#f0b0c8" transform="rotate(15 39 41)"/>
+    <!-- right ear (drooping) -->
+    <ellipse cx="71" cy="41" rx="9" ry="10" fill="#c0aab8" transform="rotate(-15 71 41)"/>
+    <ellipse cx="71" cy="41" rx="6" ry="6.5" fill="#f0b0c8" transform="rotate(-15 71 41)"/>
+    <!-- sad eyes (X eyes for dramatic effect) -->
+    <line x1="44" y1="48" x2="50" y2="54" stroke="#1a0a10" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="50" y1="48" x2="44" y2="54" stroke="#1a0a10" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="60" y1="48" x2="66" y2="54" stroke="#1a0a10" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="66" y1="48" x2="60" y2="54" stroke="#1a0a10" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- sad mouth -->
+    <path d="M46 62 Q55 57 64 62" stroke="#1a0a10" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <!-- tears -->
+    <path d="M44 55 Q42 60 44 64" stroke="#88ccff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.8"/>
+    <path d="M66 55 Q68 60 66 64" stroke="#88ccff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.8"/>
+    <!-- broken neuron above head -->
+    <text x="55" y="28" text-anchor="middle" font-size="16">🧠</text>
+    <line x1="48" y1="20" x2="62" y2="30" stroke="var(--wrong)" stroke-width="1.5" opacity="0.6"/>
+
+  </svg>
+  <div class="result-title" style="color:var(--wrong);text-shadow:0 0 40px var(--wrong-glow);">OOPS, YOU FORGOT.</div>
+  <div style="font-size:0.8rem;color:rgba(200,255,224,0.35);letter-spacing:0.2em;text-transform:uppercase;">The engram faded</div>
+  <div class="result-stats" style="margin-top:8px;">
+    <div class="stat-card"><div class="stat-num" id="go-score" style="color:var(--wrong)">0</div><div class="stat-label">Score</div></div>
+    <div class="stat-card"><div class="stat-num" id="go-level">1</div><div class="stat-label">Level</div></div>
+    <div class="stat-card"><div class="stat-num" id="go-high" style="color:var(--gfp)">0</div><div class="stat-label">High Score</div></div>
+  </div>
+  <div id="go-new-best" style="display:none;font-family:'Orbitron',sans-serif;font-size:0.85rem;color:var(--gfp);letter-spacing:0.15em;text-shadow:0 0 20px var(--gfp-glow);">✦ NEW HIGH SCORE ✦</div>
+  <button class="btn" onclick="resetGame()">Try Again</button>
+</div>
+
+<!-- RESULT (win) -->
+<div id="result-screen" class="screen">
+  <!-- triumphant mouse in lab coat holding trophy, bottom-right -->
+  <svg class="mouse-canvas mouse-waggle" style="position:fixed;bottom:14px;right:16px;width:110px;height:130px;" viewBox="0 0 110 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- tail -->
+    <path d="M48 100 Q30 112 20 100 Q12 90 22 82" stroke="#c8a0b0" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- lab coat body -->
+    <ellipse cx="55" cy="84" rx="24" ry="20" fill="white" opacity="0.9"/>
+    <!-- coat lapels -->
+    <path d="M42 70 L48 90 L55 84 L62 90 L68 70" fill="#e8e8e8" stroke="#ccc" stroke-width="0.5"/>
+    <!-- trophy in right hand -->
+    <path d="M74 72 Q82 60 80 52" stroke="#c8b4cc" stroke-width="7" stroke-linecap="round"/>
+    <!-- trophy cup -->
+    <rect x="72" y="38" width="16" height="14" rx="2" fill="#ffd700"/>
+    <path d="M72 42 Q66 46 68 50 Q70 54 72 52" fill="#ffd700" stroke="#e6c200" stroke-width="1"/>
+    <path d="M88 42 Q94 46 92 50 Q90 54 88 52" fill="#ffd700" stroke="#e6c200" stroke-width="1"/>
+    <rect x="77" y="52" width="6" height="6" fill="#ffd700"/>
+    <rect x="74" y="58" width="12" height="3" rx="1" fill="#e6c200"/>
+    <!-- star on trophy -->
+    <text x="80" y="49" text-anchor="middle" font-size="8" fill="white">★</text>
+    <!-- left arm -->
+    <path d="M36 72 Q28 65 30 56" stroke="#c8b4cc" stroke-width="7" stroke-linecap="round"/>
+    <!-- head -->
+    <ellipse cx="55" cy="54" rx="19" ry="17" fill="#d4b8c8"/>
+    <!-- left ear -->
+    <ellipse cx="39" cy="42" rx="9" ry="10" fill="#d4b8c8"/>
+    <ellipse cx="39" cy="42" rx="5.5" ry="6.5" fill="#f0b8d0"/>
+    <!-- right ear -->
+    <ellipse cx="71" cy="42" rx="9" ry="10" fill="#d4b8c8"/>
+    <ellipse cx="71" cy="42" rx="5.5" ry="6.5" fill="#f0b8d0"/>
+    <!-- proud eyes -->
+    <ellipse cx="47" cy="51" rx="3" ry="3.5" fill="#1a0a10"/>
+    <ellipse cx="63" cy="51" rx="3" ry="3.5" fill="#1a0a10"/>
+    <circle cx="48" cy="50" r="1.1" fill="white"/>
+    <circle cx="64" cy="50" r="1.1" fill="white"/>
+    <!-- big proud smile -->
+    <path d="M45 60 Q55 68 65 60" stroke="#1a0a10" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+    <!-- tiny graduation cap -->
+    <rect x="44" y="36" width="22" height="4" rx="1" fill="#1a1a2e"/>
+    <polygon points="55,28 44,36 66,36" fill="#1a1a2e"/>
+    <line x1="66" y1="36" x2="70" y2="42" stroke="#ffd700" stroke-width="1.5"/>
+    <circle cx="70" cy="43" r="2" fill="#ffd700"/>
+    <!-- GFP sparkles -->
+    <text x="18" y="55" font-size="11" fill="rgba(57,255,106,0.8)">✦</text>
+    <text x="85" y="28" font-size="9" fill="rgba(57,255,106,0.7)">✦</text>
+    <text x="10" y="80" font-size="8" fill="rgba(57,255,106,0.6)">✦</text>
+
+  </svg>
+  <div class="result-title">EXPERIMENT COMPLETE</div>
+  <div class="result-stats">
+    <div class="stat-card"><div class="stat-num" id="res-score">0</div><div class="stat-label">Score</div></div>
+    <div class="stat-card"><div class="stat-num" id="res-level">1</div><div class="stat-label">Max Level</div></div>
+    <div class="stat-card"><div class="stat-num" id="res-high" style="color:var(--gfp)">0</div><div class="stat-label">High Score</div></div>
+  </div>
+  <div id="res-new-best" style="display:none;font-family:'Orbitron',sans-serif;font-size:0.85rem;color:var(--gfp);letter-spacing:0.15em;text-shadow:0 0 20px var(--gfp-glow);">✦ NEW HIGH SCORE ✦</div>
+  <button class="btn" onclick="resetGame()">New Experiment</button>
+</div>
+
+<script>
+// ===================== PARTICLES BG =====================
+const pCanvas = document.getElementById('particles');
+const pCtx = pCanvas.getContext('2d');
+let pts = [];
+function resizeParticles() {
+  pCanvas.width = window.innerWidth;
+  pCanvas.height = window.innerHeight;
+}
+resizeParticles();
+window.addEventListener('resize', resizeParticles);
+for (let i = 0; i < 80; i++) {
+  pts.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + 0.2, a: Math.random(), da: (Math.random() - 0.5) * 0.008 });
+}
+function animParticles() {
+  pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+  pts.forEach(p => {
+    p.a += p.da;
+    if (p.a < 0 || p.a > 1) p.da *= -1;
+    pCtx.beginPath();
+    pCtx.arc(p.x * pCanvas.width, p.y * pCanvas.height, p.r, 0, Math.PI * 2);
+    pCtx.fillStyle = `rgba(57,255,106,${p.a * 0.4})`;
+    pCtx.fill();
+  });
+  requestAnimationFrame(animParticles);
+}
+animParticles();
+
+// ===================== PREVIEW NEURONS =====================
+const previewCanvas = document.getElementById('preview-canvas');
+const pvc = previewCanvas.getContext('2d');
+previewCanvas.width = 340; previewCanvas.height = 200;
+let previewNeurons = [];
+for (let i = 0; i < 6; i++) {
+  previewNeurons.push({
+    x: 40 + Math.random() * 260, y: 30 + Math.random() * 140,
+    gfp: Math.random() > 0.5, phase: Math.random() * Math.PI * 2,
+    dendrites: makeDendrites(), axon: makeAxon()
+  });
+}
+function makeDendrites() {
+  const d = [];
+  const n = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 / n) * i + Math.random() * 0.4;
+    const len = 20 + Math.random() * 18;
+    d.push({ angle, len, branches: Math.random() > 0.5 ? [{angle: angle + 0.4, len: len * 0.5}] : [] });
+  }
+  return d;
+}
+function makeAxon() {
+  return { angle: Math.PI + Math.random() * 0.6 - 0.3, len: 35 + Math.random() * 20 };
+}
+
+function drawNeuron(ctx, n, gfpOverride, scale=1, alpha=1) {
+  const glow = gfpOverride !== undefined ? gfpOverride : n.gfp;
+  const x = n.x, y = n.y;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  const strokeColor = glow ? `rgba(57,255,106,0.9)` : `rgba(42,90,56,0.7)`;
+  const fillColor = glow ? `rgba(57,255,106,0.18)` : `rgba(26,42,32,0.8)`;
+
+  // dendrites
+  n.dendrites.forEach(d => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const ex = x + Math.cos(d.angle) * d.len * scale;
+    const ey = y + Math.sin(d.angle) * d.len * scale;
+    const cx1 = x + Math.cos(d.angle - 0.3) * d.len * 0.5 * scale;
+    const cy1 = y + Math.sin(d.angle - 0.3) * d.len * 0.5 * scale;
+    ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.5 * scale;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    d.branches.forEach(b => {
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex + Math.cos(b.angle) * b.len * scale, ey + Math.sin(b.angle) * b.len * scale);
+      ctx.stroke();
+    });
+  });
+
+  // axon
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  const ax = x + Math.cos(n.axon.angle) * n.axon.len * scale;
+  const ay = y + Math.sin(n.axon.angle) * n.axon.len * scale;
+  ctx.lineTo(ax, ay);
+  // axon terminal bulb
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 1.5 * scale;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(ax, ay, 3 * scale, 0, Math.PI * 2);
+  ctx.fillStyle = strokeColor;
+  ctx.fill();
+
+  // soma
+  ctx.beginPath();
+  ctx.arc(x, y, 10 * scale, 0, Math.PI * 2);
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 2 * scale;
+  ctx.stroke();
+
+  // nucleus
+  ctx.beginPath();
+  ctx.arc(x, y, 4 * scale, 0, Math.PI * 2);
+  ctx.fillStyle = glow ? 'rgba(57,255,106,0.5)' : 'rgba(42,90,56,0.4)';
+  ctx.fill();
+
+  // GFP glow
+  if (glow) {
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, 28 * scale);
+    grad.addColorStop(0, 'rgba(57,255,106,0.3)');
+    grad.addColorStop(1, 'rgba(57,255,106,0)');
+    ctx.beginPath();
+    ctx.arc(x, y, 28 * scale, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+let previewT = 0;
+function animPreview() {
+  pvc.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+  previewT += 0.02;
+  previewNeurons.forEach(n => {
+    const flicker = n.gfp ? (0.7 + 0.3 * Math.sin(previewT + n.phase)) : false;
+    drawNeuron(pvc, n, flicker > 0.5 ? n.gfp : n.gfp);
+  });
+  requestAnimationFrame(animPreview);
+}
+animPreview();
+
+// ===================== GAME DATA =====================
+const LEVELS = [
+  { neurons: 6,  gfp: 2, memorize: 2500 },
+  { neurons: 7,  gfp: 3, memorize: 2400 },
+  { neurons: 8,  gfp: 3, memorize: 2300 },
+  { neurons: 9,  gfp: 4, memorize: 2200 },
+  { neurons: 10, gfp: 4, memorize: 2100 },
+  { neurons: 11, gfp: 4, memorize: 2000 },
+  { neurons: 12, gfp: 5, memorize: 1950 },
+  { neurons: 12, gfp: 5, memorize: 1900 },
+  { neurons: 13, gfp: 5, memorize: 1850 },
+  { neurons: 13, gfp: 6, memorize: 1800 },
+  { neurons: 14, gfp: 6, memorize: 1750 },
+  { neurons: 14, gfp: 6, memorize: 1700 },
+  { neurons: 15, gfp: 7, memorize: 1650 },
+  { neurons: 15, gfp: 7, memorize: 1600 },
+  { neurons: 16, gfp: 7, memorize: 1550 },
+  { neurons: 16, gfp: 8, memorize: 1500 },
+  { neurons: 17, gfp: 8, memorize: 1450 },
+  { neurons: 17, gfp: 8, memorize: 1400 },
+  { neurons: 18, gfp: 9, memorize: 1370 },
+  { neurons: 18, gfp: 9, memorize: 1340 },
+  { neurons: 19, gfp: 9, memorize: 1310 },
+  { neurons: 19, gfp: 10, memorize: 1280 },
+  { neurons: 20, gfp: 10, memorize: 1250 },
+  { neurons: 20, gfp: 10, memorize: 1220 },
+  { neurons: 21, gfp: 11, memorize: 1190 },
+  { neurons: 21, gfp: 11, memorize: 1160 },
+  { neurons: 22, gfp: 11, memorize: 1130 },
+  { neurons: 22, gfp: 12, memorize: 1100 },
+  { neurons: 23, gfp: 12, memorize: 1070 },
+  { neurons: 23, gfp: 12, memorize: 1040 },
+  { neurons: 24, gfp: 13, memorize: 1010 },
+  { neurons: 24, gfp: 13, memorize: 980  },
+  { neurons: 25, gfp: 13, memorize: 950  },
+  { neurons: 25, gfp: 14, memorize: 920  },
+  { neurons: 26, gfp: 14, memorize: 900  },
+  { neurons: 26, gfp: 14, memorize: 880  },
+  { neurons: 27, gfp: 15, memorize: 860  },
+  { neurons: 27, gfp: 15, memorize: 840  },
+  { neurons: 28, gfp: 15, memorize: 820  },
+  { neurons: 28, gfp: 16, memorize: 800  },
+  { neurons: 29, gfp: 16, memorize: 780  },
+  { neurons: 29, gfp: 16, memorize: 760  },
+  { neurons: 30, gfp: 17, memorize: 740  },
+  { neurons: 30, gfp: 17, memorize: 720  },
+  { neurons: 31, gfp: 17, memorize: 700  },
+  { neurons: 31, gfp: 18, memorize: 680  },
+  { neurons: 32, gfp: 18, memorize: 660  },
+  { neurons: 32, gfp: 18, memorize: 640  },
+  { neurons: 33, gfp: 19, memorize: 620  },
+  { neurons: 33, gfp: 19, memorize: 600  },
+];
+
+const FACTS = [
+  "GFP was first isolated from the jellyfish Aequorea victoria in 1962 by Osamu Shimomura. Its use as a cellular marker earned the 2008 Nobel Prize in Chemistry.",
+  "The term 'engram' was coined by Richard Semon in 1904 to describe the physical trace a memory leaves in the brain — a concept vindicated over a century later by optogenetics.",
+  "Long-Term Potentiation (LTP), discovered by Bliss & Lømo in 1973, is the leading cellular model for how synapses strengthen during learning and memory formation.",
+  "The hippocampus is essential for converting short-term memories into long-term ones — a process called memory consolidation. Damage to it, as in patient H.M., prevents forming new declarative memories.",
+  "Patient H.M. (Henry Molaison) had his hippocampi surgically removed in 1953 to treat epilepsy. He could no longer form new explicit memories, but could still learn new motor skills — dissociating declarative from procedural memory.",
+  "Sleep is critical for memory consolidation. During slow-wave sleep, the hippocampus replays the day's experiences and transfers them to the neocortex for long-term storage.",
+  "Sharp-wave ripples — brief bursts of high-frequency oscillations in the hippocampus — are thought to be the neural mechanism by which memories are replayed during sleep.",
+  "The human brain has approximately 86 billion neurons, connected by roughly 100 trillion synapses — more connections than there are stars in the Milky Way.",
+  "Neurons communicate chemically across a synaptic cleft of only 20–40 nanometers — about 1/2000th the diameter of a human hair.",
+  "Action potentials travel at up to 120 m/s along myelinated axons. Without myelin, the same signal would travel at less than 2 m/s.",
+  "Synaptic plasticity obeys Hebb's rule: 'Neurons that fire together, wire together.' This was proposed by Donald Hebb in 1949, decades before it was proven experimentally.",
+  "Fear memories are encoded in the amygdala. A single traumatic event can create a fear memory so strong it persists for a lifetime — the basis of PTSD.",
+  "Memory reconsolidation was demonstrated by Karim Nader in 2000: every time a memory is recalled, it becomes temporarily labile and must be re-stored, opening a window for modification.",
+  "The discovery of place cells by John O'Keefe in 1971, and grid cells by the Mosers in 2005, revealed that the hippocampal–entorhinal system acts as a GPS for the brain. All three shared the 2014 Nobel Prize.",
+  "Optogenetics — using light to control genetically modified neurons — was pioneered by Deisseroth & Boyden in 2005, and has been used to artificially implant false memories in mice.",
+  "The Cre-lox recombination system allows gene expression — including GFP — to be restricted to specific cell types, making it a cornerstone of circuit-level neuroscience.",
+  "Memory capacity of the human brain has been estimated at around 2.5 petabytes — roughly equivalent to 3 million hours of TV.",
+  "Working memory — the ability to hold information 'online' for seconds — depends heavily on the prefrontal cortex and can hold approximately 4 chunks of information at a time (not 7, as Miller originally claimed).",
+  "The spacing effect, first documented by Ebbinghaus in 1885, shows that memories are stronger when learning is distributed over time rather than massed — the scientific basis for spaced repetition.",
+  "Ebbinghaus also described the 'forgetting curve': without reinforcement, ~50% of new information is forgotten within an hour, and ~70% within 24 hours.",
+  "Retrograde amnesia — loss of memories formed before a brain injury — tends to spare the most distant memories, because older memories are more fully consolidated into the neocortex.",
+  "Semantic memory (facts about the world) and episodic memory (personal experiences) are both declarative but rely on overlapping yet distinct brain networks.",
+  "The cerebellum is critical for procedural memory and motor learning. Damage to it impairs the ability to learn new motor sequences but leaves declarative memory intact.",
+  "NMDA receptors act as 'coincidence detectors' — they only open when presynaptic glutamate release coincides with postsynaptic depolarization, making them the molecular gate for LTP induction.",
+  "The protein CREB (cAMP response element-binding protein) is a master transcription factor required for converting short-term synaptic changes into long-term structural memory.",
+  "Long-term memory storage requires new protein synthesis. Blocking it with drugs like anisomycin within hours of learning erases the memory — a finding central to the consolidation hypothesis.",
+  "Adult neurogenesis in the hippocampal dentate gyrus — the birth of new neurons in adulthood — is thought to contribute to pattern separation, helping distinguish similar memories.",
+  "CLARITY, developed by Karl Deisseroth's lab in 2013, renders entire mouse brains optically transparent by replacing lipids with hydrogel, enabling 3D mapping of intact circuits.",
+  "The patch-clamp technique, developed by Neher & Sakmann in 1976, allows recording of electrical currents through single ion channels in living neurons. It earned the 1991 Nobel Prize in Physiology.",
+  "Astrocytes regulate synaptic strength by clearing neurotransmitters from the cleft, releasing gliotransmitters, and controlling perisynaptic ion concentrations — they are active memory participants.",
+  "The tripartite synapse model includes the pre- and postsynaptic neuron plus the astrocyte, all three of which communicate bidirectionally at a single synapse.",
+  "Theta oscillations (4–8 Hz) in the hippocampus, prominent during exploration and REM sleep, are thought to coordinate the encoding and retrieval of spatial and episodic memories.",
+  "Gamma oscillations (30–80 Hz) are associated with active sensory processing and working memory maintenance, and are often nested within theta cycles — a hierarchy called theta-gamma coupling.",
+  "The brain-wide default mode network, including the medial prefrontal cortex and posterior cingulate, is active during memory recall, future planning, and self-referential thought.",
+  "Dendritic spines — tiny protrusions on dendrites — change size and shape within minutes of LTP induction, providing a structural basis for synaptic memory storage.",
+  "A single hippocampal pyramidal neuron can have over 10,000 dendritic spines, each potentially storing an independent synaptic weight.",
+  "The concept of memory traces stored in 'ensembles' of neurons was experimentally confirmed when Tonegawa's lab reactivated a fear memory in mice by optogenetically stimulating the original encoding neurons.",
+  "Infant amnesia — the inability to recall events from before age 2–3 — may be caused by high rates of hippocampal neurogenesis in early life, which disrupts previously formed circuits.",
+  "Stress hormones like cortisol and norepinephrine, released by the amygdala during emotional events, enhance memory consolidation — explaining why emotional memories are so vivid.",
+  "The von Restorff effect (1933) shows that an item that stands out from a list is remembered better — an early experimental demonstration of salience-based memory encoding.",
+  "Flashbulb memories — intensely vivid recollections of shocking events — feel accurate but are actually as susceptible to distortion over time as ordinary memories.",
+  "Elizabeth Loftus demonstrated that false memories can be reliably implanted through suggestion, showing that memory is reconstructive rather than a faithful recording.",
+  "The Method of Loci, used by ancient Greek and Roman orators, exploits the brain's strong spatial memory by associating items with locations along a familiar mental path.",
+  "Two-photon calcium imaging allows neuroscientists to observe the activity of hundreds of individual neurons simultaneously in living animals, recording the population codes underlying behavior.",
+  "The brain uses a sparse coding strategy for memory: only 1–5% of neurons in a given region are active during any single memory, maximizing storage capacity and reducing interference.",
+  "Grid cells in the entorhinal cortex fire in a hexagonal lattice pattern, providing a coordinate system that the hippocampus uses for both spatial navigation and abstract relational memory.",
+  "Transcranial magnetic stimulation (TMS) can temporarily disrupt specific cortical regions, allowing researchers to causally link brain areas to memory functions in human subjects.",
+  "The synaptic tagging and capture hypothesis proposes that weak synapses can be strengthened if a 'tag' is set during moderate activity and a nearby strongly activated synapse provides plasticity-related proteins.",
+  "Memory consolidation has two phases: rapid synaptic consolidation (hours, requiring NMDA receptors and protein synthesis) and slower systems consolidation (weeks to years, involving hippocampal–cortical dialogue).",
+  "The most recent memories are most vulnerable to disruption — a phenomenon called the temporal gradient of retrograde amnesia, consistent with the idea that older memories are more deeply consolidated.",
+];
+
+let highScore = 0;
+
+let gameState = {
+  level: 0, score: 0, phase: 'idle',
+  neurons: [], selected: new Set(),
+  totalCorrect: 0, totalAttempts: 0,
+  timerStart: 0, timerDur: 0, timerRAF: null,
+  usedFacts: [],
+};
+
+const gc = document.getElementById('game-canvas');
+const gCtx = gc.getContext('2d');
+let GW, GH;
+
+function resizeGame() {
+  const maxW = Math.min(800, window.innerWidth - 40);
+  GW = maxW;
+  GH = Math.round(maxW * 0.6);
+  gc.width = GW; gc.height = GH;
+  gc.style.width = GW + 'px';
+  gc.style.height = GH + 'px';
+}
+resizeGame();
+window.addEventListener('resize', () => { resizeGame(); if (gameState.phase !== 'idle') renderGame(); });
+
+// ===================== SCREEN MANAGEMENT =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function doFlash(color = 'rgba(57,255,106,0.3)') {
+  const f = document.getElementById('flash');
+  f.style.background = color;
+  f.classList.remove('flash-go');
+  void f.offsetWidth;
+  f.classList.add('flash-go');
+}
+
+// ===================== NEURON GENERATION =====================
+function generateNeurons(count, gfpCount) {
+  const neurons = [];
+  const margin = 60, attempts = 200;
+  for (let i = 0; i < count; i++) {
+    let placed = false;
+    for (let a = 0; a < attempts; a++) {
+      const x = margin + Math.random() * (GW - margin * 2);
+      const y = margin + Math.random() * (GH - margin * 2);
+      const minDist = 75;
+      if (neurons.every(n => Math.hypot(n.x - x, n.y - y) > minDist)) {
+        neurons.push({ x, y, gfp: false, dendrites: makeDendrites(), axon: makeAxon(), id: i, phase: Math.random() * Math.PI * 2 });
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      // force place
+      neurons.push({ x: margin + Math.random() * (GW - margin * 2), y: margin + Math.random() * (GH - margin * 2), gfp: false, dendrites: makeDendrites(), axon: makeAxon(), id: i, phase: Math.random() * Math.PI * 2 });
+    }
+  }
+  // assign GFP
+  const shuffled = [...neurons].sort(() => Math.random() - 0.5);
+  for (let i = 0; i < gfpCount; i++) shuffled[i].gfp = true;
+  return neurons;
+}
+
+// ===================== RENDER =====================
+let animT = 0;
+let animRAF = null;
+
+function renderGame() {
+  gCtx.clearRect(0, 0, GW, GH);
+  const phase = gameState.phase;
+
+  // subtle scanline
+  gCtx.fillStyle = 'rgba(0,0,0,0.4)';
+  for (let y = 0; y < GH; y += 4) { gCtx.fillRect(0, y, GW, 1); }
+
+  gameState.neurons.forEach(n => {
+    let showGfp = false;
+    let alpha = 1;
+
+    if (phase === 'memorize') {
+      showGfp = n.gfp;
+    } else if (phase === 'recall') {
+      showGfp = false;
+      // highlight selected
+    } else if (phase === 'reveal') {
+      showGfp = n.gfp;
+    }
+
+    drawNeuron(gCtx, n, showGfp, 1, alpha);
+
+    if (phase === 'recall' || phase === 'reveal') {
+      if (gameState.selected.has(n.id)) {
+        // player selection ring
+        gCtx.beginPath();
+        gCtx.arc(n.x, n.y, 16, 0, Math.PI * 2);
+        let ringColor;
+        if (phase === 'reveal') {
+          ringColor = n.gfp ? 'rgba(57,255,106,0.9)' : 'rgba(255,64,96,0.9)';
+        } else {
+          ringColor = 'rgba(57,255,106,0.7)';
+        }
+        gCtx.strokeStyle = ringColor;
+        gCtx.lineWidth = 2.5;
+        gCtx.stroke();
+        // dot center
+        gCtx.beginPath();
+        gCtx.arc(n.x, n.y, 4, 0, Math.PI * 2);
+        gCtx.fillStyle = ringColor;
+        gCtx.fill();
+      }
+      if (phase === 'reveal' && n.gfp && !gameState.selected.has(n.id)) {
+        // missed - dashed ring
+        gCtx.beginPath();
+        gCtx.arc(n.x, n.y, 18, 0, Math.PI * 2);
+        gCtx.setLineDash([4, 4]);
+        gCtx.strokeStyle = 'rgba(255,200,0,0.7)';
+        gCtx.lineWidth = 2;
+        gCtx.stroke();
+        gCtx.setLineDash([]);
+      }
+    }
+
+
+  });
+
+  // recall instruction
+  if (phase === 'recall') {
+    const cfg = LEVELS[gameState.level];
+    const left = cfg.gfp - gameState.selected.size;
+    gCtx.font = '13px Share Tech Mono';
+    gCtx.fillStyle = 'rgba(200,255,224,0.5)';
+    gCtx.fillText(`Select ${left > 0 ? left : 0} more GFP+ neuron${left !== 1 ? 's' : ''}`, 12, GH - 12);
+  }
+}
+
+function startAnimLoop() {
+  if (animRAF) cancelAnimationFrame(animRAF);
+  function loop() {
+    animT += 0.03;
+    renderGame();
+    animRAF = requestAnimationFrame(loop);
+  }
+  loop();
+}
+function stopAnimLoop() {
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+}
+
+// ===================== TIMER =====================
+function startTimer(duration, onDone) {
+  const bar = document.getElementById('timer-bar');
+  const start = performance.now();
+  gameState.timerDur = duration;
+  function tick(now) {
+    const elapsed = now - start;
+    const frac = Math.max(0, 1 - elapsed / duration);
+    bar.style.width = (frac * 100) + '%';
+    bar.style.background = frac > 0.3 ? 'var(--gfp)' : 'var(--wrong)';
+    if (elapsed >= duration) { bar.style.width = '0%'; onDone(); }
+    else gameState.timerRAF = requestAnimationFrame(tick);
+  }
+  gameState.timerRAF = requestAnimationFrame(tick);
+}
+function stopTimer() {
+  if (gameState.timerRAF) { cancelAnimationFrame(gameState.timerRAF); gameState.timerRAF = null; }
+  document.getElementById('timer-bar').style.width = '100%';
+}
+
+// ===================== GAME FLOW =====================
+function startGame() {
+  gameState.level = 0;
+  gameState.score = 0;
+  gameState.totalCorrect = 0;
+  gameState.totalAttempts = 0;
+  gameState.usedFacts = [];
+  showScreen('game-screen');
+  loadLevel();
+}
+
+function loadLevel() {
+  const cfg = LEVELS[Math.min(gameState.level, LEVELS.length - 1)];
+  gameState.neurons = generateNeurons(cfg.neurons, cfg.gfp);
+  gameState.selected = new Set();
+  gameState.phase = 'memorize';
+  gc.classList.remove('clickable');
+
+  // HUD
+  document.getElementById('hud-level').textContent = gameState.level + 1;
+  document.getElementById('hud-score').textContent = gameState.score;
+  document.getElementById('hud-high').textContent = highScore;
+  document.getElementById('hud-neurons').textContent = cfg.neurons;
+  document.getElementById('hud-gfp').textContent = cfg.gfp;
+  document.getElementById('hud-time').textContent = (cfg.memorize / 1000).toFixed(1) + 's';
+  document.getElementById('phase-label').textContent = '▶ MEMORIZE — GFP+ NEURONS';
+
+  startAnimLoop();
+  doFlash('rgba(57,255,106,0.25)');
+
+  startTimer(cfg.memorize, () => {
+    startRecallPhase();
+  });
+}
+
+function startRecallPhase() {
+  gameState.phase = 'recall';
+  gc.classList.add('clickable');
+  document.getElementById('phase-label').textContent = '✦ RECALL — CLICK THE GFP+ NEURONS';
+  doFlash('rgba(10,15,18,0.8)');
+}
+
+function handleClick(e) {
+  if (gameState.phase !== 'recall') return;
+  const rect = gc.getBoundingClientRect();
+  const scaleX = GW / rect.width;
+  const scaleY = GH / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const cfg = LEVELS[Math.min(gameState.level, LEVELS.length - 1)];
+
+  // find clicked neuron
+  let hit = null;
+  let bestDist = Infinity;
+  gameState.neurons.forEach(n => {
+    const d = Math.hypot(n.x - mx, n.y - my);
+    if (d < 20 && d < bestDist) { bestDist = d; hit = n; }
+  });
+
+  if (!hit) return;
+
+  if (gameState.selected.has(hit.id)) {
+    gameState.selected.delete(hit.id);
+  } else {
+    if (gameState.selected.size >= cfg.gfp) return; // max selections reached
+    gameState.selected.add(hit.id);
+  }
+
+  // auto-submit when enough selected
+  if (gameState.selected.size === cfg.gfp) {
+    setTimeout(submitAnswer, 300);
+  }
+}
+
+function submitAnswer() {
+  stopTimer();
+  gameState.phase = 'reveal';
+  gc.classList.remove('clickable');
+  document.getElementById('phase-label').textContent = '◈ REVEAL';
+
+  const cfg = LEVELS[Math.min(gameState.level, LEVELS.length - 1)];
+  const correct = gameState.neurons.filter(n => n.gfp && gameState.selected.has(n.id)).length;
+  const total = cfg.gfp;
+  const perfect = correct === total;
+
+  const pts = perfect ? Math.round(100 * (gameState.level + 1)) : 0;
+  gameState.score += pts;
+  document.getElementById('hud-score').textContent = gameState.score;
+
+  if (perfect) doFlash('rgba(57,255,106,0.35)');
+  else doFlash('rgba(255,64,96,0.35)');
+
+  setTimeout(() => {
+    stopAnimLoop();
+    if (!perfect) {
+      showGameOver();
+    } else if (gameState.level >= LEVELS.length - 1) {
+      showResults();
+    } else {
+      showTransition(pts, correct, total);
+    }
+  }, 2000);
+}
+
+// ===================== TRANSITION SCREEN =====================
+function showTransition(pts, correct, total) {
+  const lvl = gameState.level + 1;
+  document.getElementById('trans-title').textContent = `LEVEL ${lvl} COMPLETE`;
+  document.getElementById('trans-score').textContent = `+${pts} pts  (${correct}/${total} correct)`;
+
+  // non-repeating fact
+  let available = FACTS.map((_, i) => i).filter(i => !gameState.usedFacts.includes(i));
+  if (available.length === 0) { gameState.usedFacts = []; available = FACTS.map((_, i) => i); }
+  const factIdx = available[Math.floor(Math.random() * available.length)];
+  gameState.usedFacts.push(factIdx);
+  document.getElementById('fact-text').textContent = FACTS[factIdx];
+
+  animateAP();
+  showScreen('transition-screen');
+}
+
+function animateAP() {
+  const canvas = document.getElementById('ap-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 500;
+  canvas.height = 80;
+  const W = canvas.width, H = canvas.height;
+
+  // Draw action potential waveform animating across
+  let t = 0;
+  function apLoop() {
+    ctx.clearRect(0, 0, W, H);
+    // background
+    ctx.fillStyle = '#010b04';
+    ctx.fillRect(0, 0, W, H);
+
+    // axis
+    ctx.beginPath();
+    ctx.moveTo(0, H / 2);
+    ctx.lineTo(W, H / 2);
+    ctx.strokeStyle = 'rgba(57,255,106,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // AP waveform
+    ctx.beginPath();
+    for (let x = 0; x < W; x++) {
+      const phase = (x / W - t * 0.3) * Math.PI * 4;
+      let v = 0;
+      const center = W * ((t * 0.3) % 1);
+      const dx = x - center;
+      if (dx > -60 && dx < 80) {
+        const p = (dx + 60) / 140;
+        if (p < 0.3) v = Math.sin(p / 0.3 * Math.PI) * -0.15; // small depol
+        else if (p < 0.5) v = Math.sin((p - 0.3) / 0.2 * Math.PI * 0.5) * 0.85; // upstroke
+        else if (p < 0.7) v = Math.cos((p - 0.5) / 0.2 * Math.PI * 0.5) * 0.85; // peak→ repol
+        else if (p < 0.85) v = -0.2 * Math.sin((p - 0.7) / 0.15 * Math.PI); // undershoot
+        else v = 0;
+      }
+      const yp = H / 2 - v * H * 0.42;
+      if (x === 0) ctx.moveTo(x, yp); else ctx.lineTo(x, yp);
+    }
+    ctx.strokeStyle = '#39ff6a';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = 'rgba(57,255,106,0.8)';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // labels
+    ctx.font = '9px Share Tech Mono';
+    ctx.fillStyle = 'rgba(57,255,106,0.4)';
+    ctx.fillText('Vm (mV)', 4, 12);
+    ctx.fillText('time →', W - 50, H - 4);
+
+    t += 0.012;
+    if (document.getElementById('transition-screen').classList.contains('active')) {
+      requestAnimationFrame(apLoop);
+    }
+  }
+  apLoop();
+}
+
+function nextLevel() {
+  gameState.level++;
+  showScreen('game-screen');
+  loadLevel();
+}
+
+function showGameOver() {
+  const isNewBest = gameState.score > highScore;
+  if (isNewBest) highScore = gameState.score;
+
+  document.getElementById('go-score').textContent = gameState.score;
+  document.getElementById('go-level').textContent = gameState.level + 1;
+  document.getElementById('go-high').textContent = highScore;
+  document.getElementById('go-new-best').style.display = isNewBest ? 'block' : 'none';
+  showScreen('gameover-screen');
+}
+
+// ===================== RESULTS =====================
+function showResults() {
+  const isNewBest = gameState.score > highScore;
+  if (isNewBest) highScore = gameState.score;
+
+  document.getElementById('res-score').textContent = gameState.score;
+  document.getElementById('res-level').textContent = gameState.level + 1;
+  document.getElementById('res-high').textContent = highScore;
+  document.getElementById('res-new-best').style.display = isNewBest ? 'block' : 'none';
+  showScreen('result-screen');
+}
+
+function resetGame() {
+  showScreen('start-screen');
+}
+
+// ===================== EVENTS =====================
+gc.addEventListener('click', handleClick);
+gc.addEventListener('touchend', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  handleClick({ clientX: t.clientX, clientY: t.clientY });
+});
+</script>
+</body>
+</html>
